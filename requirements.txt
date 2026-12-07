@@ -1,0 +1,12 @@
+datasets>=3.0
+pandas>=2.2
+numpy>=1.26
+matplotlib>=3.8
+scikit-learn>=1.4
+scipy>=1.12
+pyyaml>=6.0
+tqdm>=4.66
+pydantic>=2.6
+openai>=1.40
+google-genai>=1.0
+anthropic[vertex]>=0.60

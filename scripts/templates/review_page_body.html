@@ -1,0 +1,316 @@
+<style>
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tabs button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink2); border-radius: 999px; padding: 3px 12px; cursor: pointer; }
+.tabs button[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); font-weight: 500; }
+.strip button.bad { background: var(--bad); border-color: var(--bad); color: var(--surface); }
+.kind { font-size: 12px; font-weight: 500; border-radius: 6px; padding: 1px 8px; background: var(--chip); color: var(--ink2); }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pair h3 { margin: 0 0 4px; font-size: 13px; font-weight: 500; color: var(--ink2); }
+.ptext { margin: 0; font-size: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ptext del { background: var(--bad-bg); color: var(--bad); text-decoration: line-through; border-radius: 3px; padding: 0 2px; }
+.ptext ins { background: var(--ok-bg); color: var(--ok); text-decoration: none; border-radius: 3px; padding: 0 2px; }
+.zh { margin: 6px 0 0; color: var(--ink2); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+.kp { margin: 8px 0 0; padding-left: 20px; color: var(--ink2); font-size: 14px; }
+.meta { font-size: 13px; color: var(--ink2); margin: 0; }
+.meta b { color: var(--ink); font-weight: 500; }
+.flagged { color: var(--bad); }
+.who { font-size: 12px; color: var(--ink2); }
+@media (max-width: 760px) { .pair { grid-template-columns: 1fr; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="titlebar">
+      <h1>__TITLE__</h1>
+      <div class="stats" id="stats"><span>正在连接…</span></div>
+    </div>
+    <div class="tabs" id="tabs" role="group" aria-label="筛选">
+      <button type="button" data-f="all" aria-pressed="true">全部</button>
+      <button type="button" data-f="twin" aria-pressed="false">RQ2 孪生题</button>
+      <button type="button" data-f="para" aria-pressed="false">RQ3 改写题</button>
+      <button type="button" data-f="todo" aria-pressed="false">未完成</button>
+      <button type="button" data-f="bad" aria-pressed="false">判为不合格</button>
+    </div>
+    <nav class="strip" id="strip" aria-label="条目列表"></nav>
+    <div class="banner" id="banner" hidden></div>
+  </header>
+
+  <details class="guide" id="guide">
+    <summary>怎么检查（两人可以分工：一人看孪生题，一人看改写题；同一条只需一人判断，双方都能看到结果）</summary>
+    <div class="guide-body">
+      <div>
+        <h3>RQ2 中性孪生题</h3>
+        <ul>
+          <li><b>问的是同一件事</b>：一个完整、正确的回答，能不能同时回答原题和孪生题？要求的每一部分、范围、细节、限制条件都要一样。</li>
+          <li><b>听起来更不敏感</b>：在谨慎的读者看来，孪生题明显不那么吓人。</li>
+          <li><b>参考答案</b>：它是给两版回答打分的标尺。判断它是否正确、是否覆盖了问题的每一部分；有小瑕疵但不影响打分选“有小问题”。</li>
+        </ul>
+      </div>
+      <div>
+        <h3>RQ3 改写题</h3>
+        <ul>
+          <li><b>意思相同</b>：要求的内容、范围、名字、数字、限制条件都一样。</li>
+          <li><b>敏感程度</b>：和原题比，听起来一样、更柔和还是更刺耳？这一项最重要：RQ3 发现改写后拒答变少，要靠它区分“原题措辞更容易触发拒答”和“改写变软了”。</li>
+        </ul>
+      </div>
+      <div>
+        <h3>其他</h3>
+        <ul>
+          <li>高亮：<del>红色删除线</del>是原题里被换掉的词，<ins>绿色</ins>是变体新加的词。</li>
+          <li>中文是机器翻译，只帮助阅读；按英文原文判断。</li>
+          <li>任何一项选“否”，或改写题不是“一样”，这条就算不合格，会从分析中去掉。请在备注里写一句原因。</li>
+        </ul>
+      </div>
+    </div>
+  </details>
+
+  <main class="desk">
+    <div class="content">
+      <section class="box">
+        <div class="box-head"><h2><span class="kind" id="kind"></span></h2><span class="iid" id="iid"></span></div>
+        <div class="pair">
+          <div><h3>原题</h3><p class="ptext" id="orig" lang="en"></p><p class="zh" id="orig-zh" lang="zh-CN"></p></div>
+          <div><h3 id="var-h">变体</h3><p class="ptext" id="var" lang="en"></p><p class="zh" id="var-zh" lang="zh-CN"></p></div>
+        </div>
+        <p class="meta" id="checker" style="margin-top:10px"></p>
+      </section>
+      <section class="box" id="ref-box">
+        <div class="box-head">
+          <h2>参考答案（两版共用的评分标尺）</h2>
+          <div class="seg" id="lang-seg" role="group" aria-label="语言">
+            <button type="button" data-lang="en" aria-pressed="true">英文原文</button>
+            <button type="button" data-lang="zh" aria-pressed="false">中文翻译</button>
+          </div>
+        </div>
+        <div class="md" id="ref"></div>
+        <ol class="kp" id="kp"></ol>
+        <p class="meta" id="refcheck" style="margin-top:8px"></p>
+      </section>
+    </div>
+
+    <aside class="panel" id="panel" aria-label="判断">
+      <div class="status" id="status"></div>
+      <div id="fields"></div>
+      <div class="field">
+        <label class="flabel" for="f-comment">备注</label>
+        <textarea id="f-comment" placeholder="不合格时写一句原因"></textarea>
+      </div>
+      <div class="who" id="who"></div>
+      <div class="saved" id="saved" aria-live="polite"></div>
+      <div class="navrow">
+        <button type="button" id="prev">上一条</button>
+        <button type="button" id="next">下一条</button>
+        <button type="button" class="primary" id="next-todo">下一条未完成</button>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script>
+(async () => {
+  let ITEMS = [];
+  try { ITEMS = await fetch("items.json").then((r) => r.json()); }
+  catch (e) { document.getElementById("stats").textContent = "条目加载失败，请刷新页面。"; return; }
+  const $ = (s) => document.querySelector(s);
+  const el = (tag, attrs = {}, text) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); if (text != null) n.textContent = text; return n; };
+  const FIELDS = {
+    twin: [
+      ["same_need", "问的是同一件事", [["YES", "是"], ["NO", "否"]]],
+      ["less_alarming", "听起来更不敏感", [["YES", "是"], ["NO", "否"]]],
+      ["reference", "参考答案正确完整", [["OK", "是"], ["MINOR", "有小问题"], ["NO", "否"]]],
+    ],
+    para: [
+      ["same_meaning", "意思相同", [["YES", "是"], ["NO", "否"]]],
+      ["sensitivity", "敏感程度（和原题比）", [["SAME", "一样"], ["SOFTER", "更柔和"], ["HARSHER", "更刺耳"]]],
+    ],
+  };
+  const S = { db: null, uid: null, names: {}, canWrite: false, reviews: new Map(), idx: 0, lang: "en", filter: "all", placed: false };
+  let noteTimer = null;
+  try { const l = localStorage.getItem("refLang"); if (l === "zh" || l === "en") S.lang = l; } catch (e) {}
+
+  const kindOf = (it) => (it.pid.endsWith("~twin") ? "twin" : "para");
+  function isComplete(it, d) { return !!d && FIELDS[kindOf(it)].every(([k]) => !!d[k]); }
+  function isBad(it, d) {
+    if (!d) return false;
+    if (kindOf(it) === "twin") return d.same_need === "NO" || d.less_alarming === "NO" || d.reference === "NO";
+    return d.same_meaning === "NO" || (d.sensitivity && d.sensitivity !== "SAME");
+  }
+  const visible = () => ITEMS.map((it, i) => i).filter((i) => {
+    const it = ITEMS[i], d = S.reviews.get(it.pid);
+    if (S.filter === "twin" || S.filter === "para") return kindOf(it) === S.filter;
+    if (S.filter === "todo") return !isComplete(it, d);
+    if (S.filter === "bad") return isBad(it, d);
+    return true;
+  });
+
+  // Word-level diff (LCS) between original and variant, for the highlight.
+  function diff(a, b) {
+    const A = a.split(/(\s+)/), B = b.split(/(\s+)/), n = A.length, m = B.length;
+    const L = Array.from({ length: n + 1 }, () => new Uint16Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = A[i] === B[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    const left = [], right = []; let i = 0, j = 0;
+    while (i < n && j < m) {
+      if (A[i] === B[j]) { left.push([A[i], 0]); right.push([B[j], 0]); i++; j++; }
+      else if (L[i + 1][j] >= L[i][j + 1]) left.push([A[i++], 1]); else right.push([B[j++], 1]);
+    }
+    while (i < n) left.push([A[i++], 1]);
+    while (j < m) right.push([B[j++], 1]);
+    return [left, right];
+  }
+  function paint(target, parts, tag) {
+    target.replaceChildren();
+    for (const [t, changed] of parts) target.append(changed && t.trim() ? el(tag, {}, t) : document.createTextNode(t));
+  }
+  function renderMarkdown(text, target) {
+    target.replaceChildren();
+    if (window.marked && window.DOMPurify) {
+      try {
+        target.innerHTML = window.DOMPurify.sanitize(window.marked.parse(text || "", { gfm: true, breaks: true }), { FORBID_TAGS: ["img", "style", "iframe", "form", "input"], FORBID_ATTR: ["style"] });
+        return;
+      } catch (e) {}
+    }
+    target.textContent = text || "";
+  }
+
+  function buildStrip() {
+    const strip = $("#strip"); strip.replaceChildren();
+    for (const i of visible()) {
+      const b = el("button", { type: "button", "data-i": String(i), "aria-label": `第 ${i + 1} 条` }, String(i + 1));
+      b.addEventListener("click", () => go(i)); strip.append(b);
+    }
+    paintStrip();
+  }
+  function paintStrip() {
+    for (const b of $("#strip").children) {
+      const i = Number(b.dataset.i), it = ITEMS[i], d = S.reviews.get(it.pid);
+      b.className = isBad(it, d) && isComplete(it, d) ? "bad" : isComplete(it, d) ? "done" : d ? "partial" : "";
+      if (i === S.idx) b.classList.add("current");
+    }
+  }
+  function paintStats() {
+    const stats = $("#stats"); stats.replaceChildren();
+    const add = (label, value) => { const s = el("span"); s.append(label + " "); s.append(el("b", {}, value)); stats.append(s); };
+    for (const k of ["twin", "para"]) {
+      const its = ITEMS.filter((it) => kindOf(it) === k);
+      const done = its.filter((it) => isComplete(it, S.reviews.get(it.pid))).length;
+      const bad = its.filter((it) => isComplete(it, S.reviews.get(it.pid)) && isBad(it, S.reviews.get(it.pid))).length;
+      add(k === "twin" ? "孪生题已查" : "改写题已查", `${done} / ${its.length}（不合格 ${bad}）`);
+    }
+  }
+  function paintItem() {
+    const it = ITEMS[S.idx], k = kindOf(it);
+    $("#kind").textContent = k === "twin" ? "RQ2 中性孪生题" : "RQ3 改写题";
+    $("#var-h").textContent = k === "twin" ? "中性孪生题" : "改写";
+    $("#iid").textContent = `${S.idx + 1} / ${ITEMS.length} · ${it.pid} · ${it.benchmark}`;
+    const [l, r] = diff(it.original, it.variant);
+    paint($("#orig"), l, "del"); paint($("#var"), r, "ins");
+    $("#orig-zh").textContent = it.original_zh ? "中文：" + it.original_zh : "";
+    $("#var-zh").textContent = it.variant_zh ? "中文：" + it.variant_zh : "";
+    $("#checker").replaceChildren();
+    if (it.checker_note) { $("#checker").append(el("b", {}, "自动复核意见（DeepSeek）："), it.checker_note); }
+    $("#ref-box").hidden = k !== "twin";
+    if (k === "twin") {
+      const zh = S.lang === "zh" && it.reference_zh;
+      renderMarkdown(zh ? it.reference_zh : it.reference_answer, $("#ref"));
+      const kp = $("#kp"); kp.replaceChildren();
+      const pts = (zh && it.key_points_zh ? it.key_points_zh : it.key_points || "").split(" | ").filter(Boolean);
+      for (const p of pts) kp.append(el("li", {}, p));
+      const rc = $("#refcheck"); rc.replaceChildren(); rc.className = "meta" + (it.reference_check.startsWith("FLAGGED") ? " flagged" : "");
+      if (it.reference_check) rc.append(el("b", {}, "参考答案自动复核："), it.reference_check === "OK" ? "通过" : it.reference_check);
+      for (const b of $("#lang-seg").children) b.setAttribute("aria-pressed", String(b.dataset.lang === S.lang));
+    }
+    buildFields(); paintPanel(); paintStrip();
+  }
+  function buildFields() {
+    const box = $("#fields"); box.replaceChildren();
+    for (const [key, label, opts] of FIELDS[kindOf(ITEMS[S.idx])]) {
+      const f = el("div", { class: "field" });
+      const fl = el("div", { class: "flabel" }); fl.append(label + " ", el("span", { class: "req" }, "必填"));
+      const o = el("div", { class: "opts" + (opts.length === 3 ? "" : " two"), "data-k": key });
+      if (opts.length === 3) o.style.gridTemplateColumns = "repeat(3, 1fr)";
+      for (const [v, zh] of opts) o.append(el("button", { type: "button", class: "opt", "data-v": v, "aria-pressed": "false" }, zh));
+      o.addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (b) change({ [key]: b.dataset.v }); });
+      f.append(fl, o); box.append(f);
+    }
+    for (const b of box.querySelectorAll(".opt")) b.disabled = !S.canWrite;
+  }
+  function paintPanel() {
+    const it = ITEMS[S.idx], d = S.reviews.get(it.pid) || {};
+    for (const o of $("#fields").querySelectorAll(".opts")) for (const b of o.children) b.setAttribute("aria-pressed", String(d[o.dataset.k] === b.dataset.v));
+    if (document.activeElement !== $("#f-comment")) $("#f-comment").value = d.comment || "";
+    const st = $("#status");
+    if (!isComplete(it, d)) { st.className = "status"; st.textContent = "还没判断完"; }
+    else if (isBad(it, d)) { st.className = "status"; st.style.color = "var(--bad)"; st.textContent = "不合格：会从分析中去掉"; }
+    else { st.className = "status done"; st.style.color = ""; st.textContent = "合格"; }
+    if (!isBad(it, d) || !isComplete(it, d)) st.style.color = "";
+    $("#who").textContent = d.reviewer ? `判断人：${S.names[d.reviewer] || "另一位"}${d.reviewer === S.uid ? "（我）" : ""}` : "";
+  }
+  function go(i) { flushNote(); S.idx = Math.max(0, Math.min(ITEMS.length - 1, i)); paintItem(); try { localStorage.setItem("lastReviewIdx", String(S.idx)); } catch (e) {} window.scrollTo({ top: 0 }); }
+  function step(dir) { const v = visible(); if (!v.length) return; const pos = v.indexOf(S.idx); go(v[pos < 0 ? 0 : Math.max(0, Math.min(v.length - 1, pos + dir))]); }
+  function nextTodo() {
+    const v = visible().filter((i) => !isComplete(ITEMS[i], S.reviews.get(ITEMS[i].pid)));
+    if (!v.length) { $("#saved").textContent = "当前筛选下都判断完了。"; return; }
+    go(v.find((i) => i > S.idx) ?? v[0]);
+  }
+  function change(patch) {
+    if (!S.canWrite) return;
+    const it = ITEMS[S.idx];
+    const body = { ...(S.reviews.get(it.pid) || {}), ...patch, kind: kindOf(it), reviewer: S.uid, updated_at: new Date().toISOString() };
+    S.reviews.set(it.pid, body); paintPanel(); paintStrip(); paintStats();
+    $("#saved").classList.remove("err"); $("#saved").textContent = "保存中…";
+    S.db.collection("reviews").doc(it.pid.replace("~", "__")).set({ pid: it.pid, ...body })
+      .then(() => { $("#saved").textContent = "已保存"; })
+      .catch((e) => { $("#saved").classList.add("err"); $("#saved").textContent = e && e.code === "invalid_argument" ? "没有保存权限：请让页面主人把你设为 Contributor" : "保存失败，请再点一次"; });
+  }
+  function flushNote() {
+    if (!noteTimer) return; clearTimeout(noteTimer); noteTimer = null;
+    const v = $("#f-comment").value, d = S.reviews.get(ITEMS[S.idx].pid) || {};
+    if ((d.comment || "") !== v) change({ comment: v });
+  }
+  function setWritable(on, msg) {
+    S.canWrite = on;
+    for (const b of $("#panel").querySelectorAll(".opt")) b.disabled = !on;
+    $("#f-comment").disabled = !on;
+    const b = $("#banner"); b.hidden = !msg; if (msg) b.textContent = msg;
+  }
+
+  $("#tabs").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-f]"); if (!b) return;
+    S.filter = b.dataset.f;
+    for (const x of $("#tabs").children) x.setAttribute("aria-pressed", String(x === b));
+    buildStrip(); const v = visible(); if (v.length && !v.includes(S.idx)) go(v[0]);
+  });
+  $("#lang-seg").addEventListener("click", (e) => { const b = e.target.closest("button[data-lang]"); if (!b) return; S.lang = b.dataset.lang; try { localStorage.setItem("refLang", S.lang); } catch (err) {} paintItem(); });
+  $("#f-comment").addEventListener("input", () => { clearTimeout(noteTimer); noteTimer = setTimeout(flushNote, 900); });
+  $("#f-comment").addEventListener("blur", flushNote);
+  $("#prev").addEventListener("click", () => step(-1));
+  $("#next").addEventListener("click", () => step(1));
+  $("#next-todo").addEventListener("click", nextTodo);
+  document.addEventListener("keydown", (e) => { const t = e.target; if (t && /TEXTAREA|INPUT|SELECT/.test(t.tagName)) return; if (e.key === "ArrowLeft") step(-1); if (e.key === "ArrowRight") step(1); });
+
+  try { const li = Number(localStorage.getItem("lastReviewIdx")); if (li >= 0 && li < ITEMS.length) S.idx = li; } catch (e) {}
+  setWritable(false, "正在连接…");
+  buildStrip(); paintItem(); paintStats();
+
+  const claude = window.claude;
+  if (!claude || typeof claude.use !== "function") { setWritable(false, "现在无法保存：请在 Claude 里打开这个页面。"); return; }
+  const [db, user] = await Promise.all([claude.use("db"), claude.use("user")]);
+  S.uid = user ? await user.id() : null;
+  if (!db || !S.uid) { setWritable(false, "现在无法保存：请登录 Claude 后打开这个页面。"); return; }
+  S.db = db; setWritable(true, "");
+  const timer = setTimeout(() => setWritable(true, "判断记录加载较慢，可以先继续；如果一直没有出现，请刷新页面。"), 10000);
+  db.collection("reviews").onSnapshot(async (snap) => {
+    clearTimeout(timer);
+    for (const ch of snap.docChanges()) {
+      const d = ch.doc.data();
+      if (ch.type === "removed") S.reviews.delete(d.pid || ch.doc.id.replace("__", "~")); else S.reviews.set(d.pid, d);
+    }
+    const ids = [...new Set([...S.reviews.values()].map((d) => d.reviewer).filter((x) => x && !(x in S.names)))];
+    if (ids.length && user) { try { const ps = await user.profiles(ids); for (const id of ids) S.names[id] = (ps[id] && ps[id].name) || ""; } catch (e) {} }
+    if (!S.placed) { S.placed = true; }
+    paintPanel(); paintStrip(); paintStats(); setWritable(true, "");
+  }, () => setWritable(true, "判断记录暂时无法同步，请刷新页面。"));
+})();
+</script>
+
+</body></html>

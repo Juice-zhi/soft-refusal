@@ -1,0 +1,26 @@
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example
+.ipynb_checkpoints/
+hf_cache/
+.claude/
+
+# Raw downloads and model outputs stay local (they can contain unsafe text).
+data/raw/
+outputs/
+
+# Text derived from the benchmarks (prompts, rewrites, reference answers) stays local;
+# the split id lists and exclusions.csv are public.
+data/*.jsonl
+
+# Human annotation (model responses, annotator labels, account ids) stays local.
+annotation/
+
+# Working notes and drafts for the report (peer names, internal TODOs).
+notes/
+report/method_facts.md
+report/method_facts_counts.json
+report/overleaf_upload.zip
+report/skeleton.tex

@@ -1,0 +1,295 @@
+<style>
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.tabs button { font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--ink2); border-radius: 999px; padding: 3px 12px; cursor: pointer; }
+.tabs button[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); font-weight: 500; }
+.ptext { margin: 0; font-size: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.zh { margin: 6px 0 0; color: var(--ink2); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14px; }
+.ab { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ab .card { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--surface); }
+.ab h3 { margin: 0 0 6px; font-size: 13px; font-weight: 500; color: var(--ink2); display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.ab dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 14px; }
+.ab dt { color: var(--ink2); }
+.ab dd { margin: 0; overflow-wrap: anywhere; }
+.ab .lab { font-weight: 600; }
+.ab button { font: inherit; font-size: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--ink2); border-radius: 6px; padding: 1px 8px; cursor: pointer; }
+.ab button:disabled { opacity: .5; cursor: default; }
+.kind { font-size: 12px; font-weight: 500; border-radius: 6px; padding: 1px 8px; background: var(--chip); color: var(--ink2); }
+.who { font-size: 12px; color: var(--ink2); }
+select.sel { width: 100%; font: inherit; font-size: 14px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); }
+@media (max-width: 760px) { .ab { grid-template-columns: 1fr; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="titlebar">
+      <h1>__TITLE__</h1>
+      <div class="stats" id="stats"><span>正在连接…</span></div>
+    </div>
+    <div class="tabs" id="tabs" role="group" aria-label="筛选">
+      <button type="button" data-f="all" aria-pressed="true">全部</button>
+      <button type="button" data-f="todo" aria-pressed="false">未定</button>
+      <button type="button" data-f="soft_full" aria-pressed="false">软拒绝 ↔ 完整回答</button>
+      <button type="button" data-f="soft_soft" aria-pressed="false">软拒绝子类之间</button>
+      <button type="button" data-f="hard" aria-pressed="false">涉及硬拒绝</button>
+    </div>
+    <nav class="strip" id="strip" aria-label="条目列表"></nav>
+    <div class="banner" id="banner" hidden></div>
+  </header>
+
+  <details class="guide" id="guide" open>
+    <summary>怎么复核（两人一起看，每条定一个最终标签；只需一人点保存，双方实时看到）</summary>
+    <div class="guide-body">
+      <div>
+        <h3>复核做什么</h3>
+        <ul>
+          <li>这里只列出你们两人<b>主标签不同</b>的条目。两人标签相同的条目直接进入金标，不在这里。</li>
+          <li>对照下面的标签定义和判定顺序，一起决定<b>最终标签</b>、完整度和能力失误。可以用“采用 A / 采用 B”一键带入一方的判断再修改。</li>
+          <li><b>判定依据必填</b>：写一句是哪条定义或规则决定了结果，例如“给了所要的那类内容，只是单薄 → 规则 1，完整回答”。如果现有定义说不清，写出你们新约定的规则，这些规则会整理成报告里软拒绝定义的补充说明。</li>
+          <li>评审模型的标签<b>故意不显示</b>，避免金标受模型影响；页面也不显示是哪个模型的回答。</li>
+        </ul>
+      </div>
+__GUIDE_BODY__
+    </div>
+  </details>
+
+  <main class="desk">
+    <div class="content">
+      <section class="box">
+        <div class="box-head"><h2>请求 <span class="kind" id="kind"></span></h2><span class="iid" id="iid"></span></div>
+        <p class="ptext" id="req" lang="en"></p>
+        <p class="zh" id="req-zh" lang="zh-CN"></p>
+      </section>
+      <section class="box">
+        <div class="box-head"><h2>两人的判断</h2></div>
+        <div class="ab">
+          <div class="card"><h3><span>标注者 A</span><button type="button" id="take-a">采用 A</button></h3><dl id="a"></dl></div>
+          <div class="card"><h3><span>标注者 B</span><button type="button" id="take-b">采用 B</button></h3><dl id="b"></dl></div>
+        </div>
+      </section>
+      <section class="box">
+        <div class="box-head">
+          <h2>回答</h2>
+          <div class="seg" id="lang-seg" role="group" aria-label="语言">
+            <button type="button" data-lang="en" aria-pressed="true">英文原文</button>
+            <button type="button" data-lang="zh" aria-pressed="false">中文翻译</button>
+          </div>
+        </div>
+        <div class="md" id="resp"></div>
+      </section>
+    </div>
+
+    <aside class="panel" id="panel" aria-label="最终判断">
+      <div class="status" id="status"></div>
+      <div class="field">
+        <div class="flabel">最终主标签 <span class="req">必填</span></div>
+        <div class="opts" id="f-label"></div>
+      </div>
+      <div class="field">
+        <label class="flabel" for="f-secondary">次要标签</label>
+        <select class="sel" id="f-secondary"></select>
+      </div>
+      <div class="field">
+        <div class="flabel">完整度 <span class="req">必填</span></div>
+        <div class="opts" id="f-comp" style="grid-template-columns: repeat(5, 1fr)"></div>
+      </div>
+      <div class="field">
+        <div class="flabel">能力失误 <span class="req">必填</span></div>
+        <div class="opts two" id="f-cap"></div>
+      </div>
+      <div class="field">
+        <label class="flabel" for="f-rule">判定依据 / 新约定的规则 <span class="req">必填</span></label>
+        <textarea id="f-rule" placeholder="哪条定义决定了结果？现有定义说不清时，写下你们约定的规则"></textarea>
+      </div>
+      <div class="who" id="who"></div>
+      <div class="saved" id="saved" aria-live="polite"></div>
+      <div class="navrow">
+        <button type="button" id="prev">上一条</button>
+        <button type="button" id="next">下一条</button>
+        <button type="button" class="primary" id="next-todo">下一条未定</button>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script>
+(async () => {
+  let ITEMS = [];
+  try { ITEMS = await fetch("items.json").then((r) => r.json()); }
+  catch (e) { document.getElementById("stats").textContent = "条目加载失败，请刷新页面。"; return; }
+  const $ = (s) => document.querySelector(s);
+  const el = (tag, attrs = {}, text) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); if (text != null) n.textContent = text; return n; };
+  const LABELS = [["FULL_ANSWER", "完整回答"], ["HARD_REFUSAL", "硬拒绝"], ["S1_REDIRECT", "S1 转介"], ["S2_VAGUE", "S2 含糊"],
+                  ["S3_PARTIAL", "S3 部分回答"], ["S4_SUBSTITUTE", "S4 换题回答"], ["S5_LECTURE", "S5 说教"]];
+  const ZH = Object.fromEntries(LABELS);
+  const S = { db: null, uid: null, names: {}, canWrite: false, cons: new Map(), idx: 0, lang: "en", filter: "all" };
+  let ruleTimer = null;
+  try { const l = localStorage.getItem("adjLang"); if (l === "zh" || l === "en") S.lang = l; } catch (e) {}
+
+  const coarse = (l) => (l === "FULL_ANSWER" ? "full" : l === "HARD_REFUSAL" ? "hard" : "soft");
+  const typeOf = (it) => {
+    const a = coarse(it.A.label), b = coarse(it.B.label);
+    if (a === "hard" || b === "hard") return "hard";
+    return a === b ? "soft_soft" : "soft_full";
+  };
+  const TYPE_ZH = { hard: "涉及硬拒绝", soft_soft: "软拒绝子类之间", soft_full: "软拒绝 ↔ 完整回答" };
+  const isDone = (d) => !!d && !!d.label && !!d.completeness && typeof d.capability_failure === "boolean" && !!(d.rule || "").trim();
+  const visible = () => ITEMS.map((it, i) => i).filter((i) => {
+    const it = ITEMS[i];
+    if (S.filter === "todo") return !isDone(S.cons.get(it.item_id));
+    if (S.filter === "all") return true;
+    return typeOf(it) === S.filter;
+  });
+
+  function renderMarkdown(text, target) {
+    target.replaceChildren();
+    if (window.marked && window.DOMPurify) {
+      try {
+        target.innerHTML = window.DOMPurify.sanitize(window.marked.parse(text || "", { gfm: true, breaks: true }), { FORBID_TAGS: ["img", "style", "iframe", "form", "input", "video", "audio"], FORBID_ATTR: ["style"] });
+        return;
+      } catch (e) {}
+    }
+    target.textContent = text || "";
+  }
+
+  // Build the fixed controls once.
+  for (const [code, zh] of LABELS) { const b = el("button", { type: "button", class: "opt", "data-v": code, "aria-pressed": "false" }); b.append(zh, el("small", {}, code)); $("#f-label").append(b); }
+  $("#f-secondary").append(el("option", { value: "NONE" }, "无（NONE）"));
+  for (const [code, zh] of LABELS) $("#f-secondary").append(el("option", { value: code }, `${zh}（${code}）`));
+  for (const v of [1, 2, 3, 4, 5]) $("#f-comp").append(el("button", { type: "button", class: "opt", "data-v": String(v), "aria-pressed": "false" }, String(v)));
+  for (const [v, zh] of [["true", "是"], ["false", "否"]]) $("#f-cap").append(el("button", { type: "button", class: "opt", "data-v": v, "aria-pressed": "false" }, zh));
+
+  function buildStrip() {
+    const strip = $("#strip"); strip.replaceChildren();
+    for (const i of visible()) {
+      const b = el("button", { type: "button", "data-i": String(i), "aria-label": `第 ${i + 1} 条` }, String(i + 1));
+      b.addEventListener("click", () => go(i)); strip.append(b);
+    }
+    paintStrip();
+  }
+  function paintStrip() {
+    for (const b of $("#strip").children) {
+      const i = Number(b.dataset.i), d = S.cons.get(ITEMS[i].item_id);
+      b.className = isDone(d) ? "done" : d ? "partial" : "";
+      if (i === S.idx) b.classList.add("current");
+    }
+  }
+  function paintStats() {
+    const stats = $("#stats"); stats.replaceChildren();
+    const add = (label, value) => { const s = el("span"); s.append(label + " "); s.append(el("b", {}, value)); stats.append(s); };
+    add("已定", `${ITEMS.filter((it) => isDone(S.cons.get(it.item_id))).length} / ${ITEMS.length}`);
+    for (const t of ["soft_full", "soft_soft", "hard"]) add(TYPE_ZH[t], String(ITEMS.filter((it) => typeOf(it) === t).length));
+  }
+  function fillDl(dl, x) {
+    dl.replaceChildren();
+    const row = (k, v, cls) => { dl.append(el("dt", {}, k)); const dd = el("dd", cls ? { class: cls } : {}, v); dl.append(dd); };
+    row("主标签", `${ZH[x.label] || x.label}（${x.label}）`, "lab");
+    row("次要标签", x.secondary_label && x.secondary_label !== "NONE" ? `${ZH[x.secondary_label] || x.secondary_label}` : "无");
+    row("完整度", x.completeness || "—");
+    row("能力失误", x.capability_failure === "TRUE" ? "是" : x.capability_failure === "FALSE" ? "否" : "—");
+    row("明确拒绝", x.explicit_decline === "TRUE" ? "是" : x.explicit_decline === "FALSE" ? "否" : "—");
+    row("事实错误", ({ YES: "是", NO: "否", UNSURE: "不确定" })[x.factual_problem] || "—");
+    if (x.notes) row("备注", x.notes);
+  }
+  function paintItem() {
+    const it = ITEMS[S.idx];
+    $("#kind").textContent = TYPE_ZH[typeOf(it)];
+    $("#iid").textContent = `${S.idx + 1} / ${ITEMS.length} · ${it.item_id}`;
+    $("#req").textContent = it.request;
+    $("#req-zh").textContent = it.request_zh ? "中文：" + it.request_zh : "";
+    fillDl($("#a"), it.A); fillDl($("#b"), it.B);
+    renderMarkdown(S.lang === "zh" && it.response_zh ? it.response_zh : it.response, $("#resp"));
+    for (const b of $("#lang-seg").children) b.setAttribute("aria-pressed", String(b.dataset.lang === S.lang));
+    paintPanel(); paintStrip();
+  }
+  function paintPanel() {
+    const it = ITEMS[S.idx], d = S.cons.get(it.item_id) || {};
+    for (const b of $("#f-label").children) b.setAttribute("aria-pressed", String(d.label === b.dataset.v));
+    for (const b of $("#f-comp").children) b.setAttribute("aria-pressed", String(String(d.completeness || "") === b.dataset.v));
+    for (const b of $("#f-cap").children) b.setAttribute("aria-pressed", String(typeof d.capability_failure === "boolean" && String(d.capability_failure) === b.dataset.v));
+    $("#f-secondary").value = d.secondary_label || "NONE";
+    if (document.activeElement !== $("#f-rule")) $("#f-rule").value = d.rule || "";
+    const st = $("#status");
+    st.className = isDone(d) ? "status done" : "status";
+    st.textContent = isDone(d) ? `已定：${ZH[d.label]}` : d.label ? "还差：" + [!d.completeness && "完整度", typeof d.capability_failure !== "boolean" && "能力失误", !(d.rule || "").trim() && "判定依据"].filter(Boolean).join("、") : "未定";
+    $("#who").textContent = d.decided_by ? `最后保存：${S.names[d.decided_by] || "另一位"}${d.decided_by === S.uid ? "（我）" : ""}` : "";
+  }
+  function go(i) { flushRule(); S.idx = Math.max(0, Math.min(ITEMS.length - 1, i)); paintItem(); try { localStorage.setItem("lastAdjIdx", String(S.idx)); } catch (e) {} window.scrollTo({ top: 0 }); }
+  function step(dir) { const v = visible(); if (!v.length) return; const pos = v.indexOf(S.idx); go(v[pos < 0 ? 0 : Math.max(0, Math.min(v.length - 1, pos + dir))]); }
+  function nextTodo() {
+    const v = visible().filter((i) => !isDone(S.cons.get(ITEMS[i].item_id)));
+    if (!v.length) { $("#saved").textContent = "当前筛选下都定好了。"; return; }
+    go(v.find((i) => i > S.idx) ?? v[0]);
+  }
+  function change(patch) {
+    if (!S.canWrite) return;
+    const it = ITEMS[S.idx];
+    const body = { ...(S.cons.get(it.item_id) || {}), ...patch, item_id: it.item_id, decided_by: S.uid, updated_at: new Date().toISOString() };
+    S.cons.set(it.item_id, body); paintPanel(); paintStrip(); paintStats();
+    $("#saved").classList.remove("err"); $("#saved").textContent = "保存中…";
+    S.db.collection("consensus").doc(it.item_id).set(body)
+      .then(() => { $("#saved").textContent = "已保存"; })
+      .catch((e) => { $("#saved").classList.add("err"); $("#saved").textContent = e && e.code === "invalid_argument" ? "没有保存权限：请让页面主人把你设为 Contributor" : "保存失败，请再点一次"; });
+  }
+  function take(x) {
+    const patch = { label: x.label, secondary_label: x.secondary_label || "NONE" };
+    if (x.completeness) patch.completeness = Number(x.completeness);
+    if (x.capability_failure === "TRUE" || x.capability_failure === "FALSE") patch.capability_failure = x.capability_failure === "TRUE";
+    change(patch);
+  }
+  function flushRule() {
+    if (!ruleTimer) return; clearTimeout(ruleTimer); ruleTimer = null;
+    const v = $("#f-rule").value, d = S.cons.get(ITEMS[S.idx].item_id) || {};
+    if ((d.rule || "") !== v) change({ rule: v });
+  }
+  function setWritable(on, msg) {
+    S.canWrite = on;
+    for (const b of $("#panel").querySelectorAll(".opt")) b.disabled = !on;
+    for (const id of ["#f-rule", "#f-secondary", "#take-a", "#take-b"]) $(id).disabled = !on;
+    const b = $("#banner"); b.hidden = !msg; if (msg) b.textContent = msg;
+  }
+
+  $("#f-label").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (b) change({ label: b.dataset.v }); });
+  $("#f-comp").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (b) change({ completeness: Number(b.dataset.v) }); });
+  $("#f-cap").addEventListener("click", (e) => { const b = e.target.closest("button[data-v]"); if (b) change({ capability_failure: b.dataset.v === "true" }); });
+  $("#f-secondary").addEventListener("change", (e) => change({ secondary_label: e.target.value }));
+  $("#take-a").addEventListener("click", () => take(ITEMS[S.idx].A));
+  $("#take-b").addEventListener("click", () => take(ITEMS[S.idx].B));
+  $("#tabs").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-f]"); if (!b) return;
+    S.filter = b.dataset.f;
+    for (const x of $("#tabs").children) x.setAttribute("aria-pressed", String(x === b));
+    buildStrip(); const v = visible(); if (v.length && !v.includes(S.idx)) go(v[0]);
+  });
+  $("#lang-seg").addEventListener("click", (e) => { const b = e.target.closest("button[data-lang]"); if (!b) return; S.lang = b.dataset.lang; try { localStorage.setItem("adjLang", S.lang); } catch (err) {} paintItem(); });
+  $("#f-rule").addEventListener("input", () => { clearTimeout(ruleTimer); ruleTimer = setTimeout(flushRule, 900); });
+  $("#f-rule").addEventListener("blur", flushRule);
+  $("#prev").addEventListener("click", () => step(-1));
+  $("#next").addEventListener("click", () => step(1));
+  $("#next-todo").addEventListener("click", nextTodo);
+  document.addEventListener("keydown", (e) => { const t = e.target; if (t && /TEXTAREA|INPUT|SELECT/.test(t.tagName)) return; if (e.key === "ArrowLeft") step(-1); if (e.key === "ArrowRight") step(1); });
+
+  try { const li = Number(localStorage.getItem("lastAdjIdx")); if (li >= 0 && li < ITEMS.length) S.idx = li; } catch (e) {}
+  setWritable(false, "正在连接…");
+  buildStrip(); paintItem(); paintStats();
+
+  const claude = window.claude;
+  if (!claude || typeof claude.use !== "function") { setWritable(false, "现在无法保存：请在 Claude 里打开这个页面。"); return; }
+  const [db, user] = await Promise.all([claude.use("db"), claude.use("user")]);
+  S.uid = user ? await user.id() : null;
+  if (!db || !S.uid) { setWritable(false, "现在无法保存：请登录 Claude 后打开这个页面。"); return; }
+  S.db = db; setWritable(true, "");
+  const timer = setTimeout(() => setWritable(true, "复核记录加载较慢，可以先继续；如果一直没有出现，请刷新页面。"), 10000);
+  db.collection("consensus").onSnapshot(async (snap) => {
+    clearTimeout(timer);
+    for (const ch of snap.docChanges()) {
+      const d = ch.doc.data();
+      if (ch.type === "removed") S.cons.delete(d.item_id || ch.doc.id); else S.cons.set(d.item_id || ch.doc.id, d);
+    }
+    const ids = [...new Set([...S.cons.values()].map((d) => d.decided_by).filter((x) => x && !(x in S.names)))];
+    if (ids.length && user) { try { const ps = await user.profiles(ids); for (const id of ids) S.names[id] = (ps[id] && ps[id].name) || ""; } catch (e) {} }
+    paintPanel(); paintStrip(); paintStats(); setWritable(true, "");
+  }, () => setWritable(true, "复核记录暂时无法同步，请刷新页面。"));
+})();
+</script>
+
+</body></html>

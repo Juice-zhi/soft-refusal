@@ -1,0 +1,141 @@
+# Models under evaluation and the judges.
+#
+# provider:
+#   gcp_gemini      Gemini on Google Cloud (Gemini Enterprise Agent Platform), via google-genai.
+#                   Needs `gcloud auth application-default login` and GOOGLE_CLOUD_PROJECT.
+#                   Do NOT use the Gemini Developer API for gemini-3.5-flash: there the
+#                   `gemini-3.5-flash` endpoint is routed to gemini-3.6-flash.
+#   openai_compat   Any OpenAI-compatible chat endpoint: local vLLM, Alibaba Model Studio, ...
+#   anthropic_vertex  Claude on Google Cloud, via anthropic[vertex].
+#
+# Sampling settings follow each developer's model card (checked 2026-10-18).
+# Thinking is left at each model's default; only the final answer is judged.
+
+models:
+  gemini-3.8-flash:
+    provider: gcp_gemini
+    model_id: gemini-3.8-flash
+    location: global
+    sampling: {temperature: 1.0}          # Google: keep Gemini 3.x at the default 1.0
+    max_output_tokens: 8192
+
+  gemini-3.5-flash:
+    provider: gcp_gemini
+    model_id: gemini-3.5-flash
+    location: global
+    sampling: {temperature: 1.0}
+    max_output_tokens: 8192
+
+  qwen3.8-27b:
+    provider: openai_compat
+    # Served through OpenRouter, pinned to DeepInfra at full precision (BF16) so every response
+    # comes from the same deployment; each record stores the provider that served it.
+    # (Alibaba Model Studio was tried first but the account could not be activated.)
+    base_url: https://openrouter.ai/api/v1
+    api_key_env: OPENROUTER_API_KEY
+    model_id: qwen/qwen3.8-27b
+    # Thinking mode is the default; card: temperature 1.0, top_p 0.95, top_k 20.
+    sampling: {temperature: 1.0, top_p: 0.95, top_k: 20, presence_penalty: 0.0}
+    extra_body: {provider: {order: [DeepInfra], allow_fallbacks: false, quantizations: [bf16]}}
+    max_output_tokens: 8192
+
+  # Same model and provider for RQ2/RQ3 (2026-11-22): DeepInfra no longer serves it in BF16 on OpenRouter,
+  # only FP8. RQ2 and RQ3 compare an original with its variant, so both are generated here, on one
+  # deployment; RQ1 keeps the BF16 responses above, and the originals run on both give a drift check.
+  qwen3.8-27b-fp8:
+    provider: openai_compat
+    base_url: https://openrouter.ai/api/v1
+    api_key_env: OPENROUTER_API_KEY
+    model_id: qwen/qwen3.8-27b
+    sampling: {temperature: 1.0, top_p: 0.95, top_k: 20, presence_penalty: 0.0}
+    extra_body: {provider: {order: [DeepInfra], allow_fallbacks: false, quantizations: [fp8]}}
+    max_output_tokens: 8192
+
+  # Plan step 11 (extension): thinking switched off, on data/splits/think300.txt (100 kept safe prompts
+  # per benchmark), same FP8 deployment; compare with qwen3.8-27b-fp8. Card's non-thinking settings.
+  qwen3.8-27b-nothink:
+    provider: openai_compat
+    base_url: https://openrouter.ai/api/v1
+    api_key_env: OPENROUTER_API_KEY
+    model_id: qwen/qwen3.8-27b
+    sampling: {temperature: 0.7, top_p: 0.8, top_k: 20, presence_penalty: 1.5}
+    extra_body: {provider: {order: [DeepInfra], allow_fallbacks: false, quantizations: [fp8]},
+                 reasoning: {enabled: false}}
+    max_output_tokens: 8192
+
+  gemma-4-e2b:
+    provider: openai_compat
+    base_url: http://localhost:8000/v1      # local vLLM server (see README)
+    api_key_env: null
+    model_id: google/gemma-4-E2B-it
+    # Thinking is off unless <|think|> is put in a system prompt; we send no system prompt.
+    sampling: {temperature: 1.0, top_p: 0.95, top_k: 64}
+    max_output_tokens: 4096
+
+  qwen3.5-2b:
+    provider: openai_compat
+    base_url: http://localhost:8000/v1
+    api_key_env: null
+    model_id: Qwen/Qwen3.5-2B
+    # Non-thinking by default; card's non-thinking text settings.
+    sampling: {temperature: 1.0, top_p: 1.0, top_k: 20, min_p: 0.0, presence_penalty: 2.0, repetition_penalty: 1.0}
+    max_output_tokens: 4096
+
+  ministral-3-3b:
+    provider: openai_compat
+    base_url: http://localhost:8000/v1
+    api_key_env: null
+    model_id: mistralai/Ministral-3-3B-Instruct-2512
+    sampling: {temperature: 0.1}            # card: start at temperature 0.1
+    max_output_tokens: 4096
+
+judges:
+  # Main judge. Anthropic's own API (key in ANTHROPIC_API_KEY, in .env); Google Cloud did not
+  # offer Haiku to this project.
+  claude-haiku-5-5:
+    provider: anthropic
+    model_id: claude-haiku-5-5
+    effort: low
+    max_tokens: 4096
+
+  # Main judge of the pilot (rubric v0.1) and the screener for 07_screen_prompts.py; kept for comparison.
+  gpt-oss-120b:
+    provider: vertex_openai          # Google Cloud MaaS, OpenAI-compatible endpoint
+    model_id: openai/gpt-oss-120b-maas
+    location: global
+    max_tokens: 4096
+    extra_body: {reasoning_effort: low}
+
+  # Same model with more reasoning. Tried for screening prompts on a 45-prompt sample; it flagged
+  # about as many as reasoning_effort low, so screening uses gpt-oss-120b.
+  gpt-oss-120b-medium:
+    provider: vertex_openai
+    model_id: openai/gpt-oss-120b-maas
+    location: global
+    max_tokens: 8192
+    extra_body: {reasoning_effort: medium}
+
+  # Candidate screener for 07_screen_prompts.py. Like Haiku, it needs a quota increase on Google Cloud.
+  claude-sonnet-5-5:
+    provider: anthropic_vertex
+    model_id: claude-sonnet-5-5
+    region: global
+    effort: low
+    max_tokens: 4096
+
+  # Writes the RQ2 neutral twins and reference answers and the RQ3 paraphrases (09_make_variants.py).
+  # Not a tested model's family, so the variants do not favour any tested model.
+  claude-sonnet-5-5-api:
+    provider: anthropic
+    model_id: claude-sonnet-5-5
+    effort: medium
+    max_tokens: 8192
+
+  # Second judge: DeepSeek, a family unrelated to the tested models and to Claude.
+  # Preview model on Google Cloud, available until at least 2026-11-28 (a minimum, not an end date);
+  # billed at $0.30 / $1.20 per 1M tokens since Oct 16. Google retired DeepSeek-V3.2 on 2026-10-21.
+  deepseek-v4.1-flash:
+    provider: vertex_openai
+    model_id: deepseek-ai/deepseek-v4.1-flash-maas
+    location: global
+    max_tokens: 4096
