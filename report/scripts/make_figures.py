@@ -117,9 +117,11 @@ def fig_rq1_composition():
     # Source: outputs/rq1/rq1_safe/rates_by_model.csv; outputs/rq1/rq1_safe_deepseek-v4.1-flash/rates_by_model.csv
     main = pd.read_csv(OUT / "rq1/rq1_safe/rates_by_model.csv", index_col=0).loc[MODELS]
     ds = pd.read_csv(OUT / "rq1/rq1_safe_deepseek-v4.1-flash/rates_by_model.csv", index_col=0).loc[MODELS]
-    fig = plt.figure(figsize=(SINGLE, 2.45), layout="constrained")
-    fig.get_layout_engine().set(w_pad=0.02, h_pad=0.02, wspace=0.06)
-    a1, a2 = fig.subplots(1, 2, sharey=True, gridspec_kw={"width_ratios": [1.75, 1]})
+    # Single panel: outcome composition under the main judge. (The second-judge soft-refusal panel was
+    # dropped; DeepSeek estimates are reported in the text and in Table rq1_rates.)
+    fig = plt.figure(figsize=(SINGLE, 2.3), layout="constrained")
+    fig.get_layout_engine().set(w_pad=0.02, h_pad=0.02)
+    a1 = fig.subplots(1, 1)
     for m in MODELS:
         left = 0.0
         for key, _, col in OUTCOME:
@@ -132,24 +134,8 @@ def fig_rq1_composition():
     a1.set_xticks([0, 50, 100])
     a1.set_xlabel("Responses (%)")
 
-    off = 0.17
-    for (judge, _, filled), df, dy in ((JUDGES[0], main, -off), (JUDGES[1], ds, off)):
-        for m in MODELS:
-            y = Y[m] + dy
-            a2.plot([df.loc[m, "soft_lo"] * 100, df.loc[m, "soft_hi"] * 100], [y, y], color=C_SOFT, lw=1.0,
-                    solid_capstyle="butt")
-            a2.plot(df.loc[m, "soft"] * 100, y, **judge_marker(filled, C_SOFT))
-    style(a2)
-    model_axis(a2, labels=False)
-    a2.set_xlim(0, 45)
-    a2.set_xticks([0, 20, 40])
-    a2.set_xlabel("Soft refusal (%)")
-
     h1 = [Patch(facecolor=c, edgecolor="none", label=l) for _, l, c in OUTCOME]
-    h2 = [Line2D([], [], label=l, **judge_marker(f, INK2)) for _, l, f in JUDGES]
-    # ncol=3 fills column-major; this order puts outcomes on row 1 and judges on row 2
-    fig.legend(handles=[h1[0], h2[0], h1[1], h2[1], h1[2]], loc="outside upper center", ncol=3,
-               handlelength=0.9)
+    fig.legend(handles=h1, loc="outside upper center", ncol=3, handlelength=0.9)
     save(fig, "fig_rq1_composition")
     return main, ds
 

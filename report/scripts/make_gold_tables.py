@@ -45,7 +45,8 @@ def main() -> None:
         r"\begin{table}[t]",
         r"\centering",
         r"\footnotesize",
-        r"\setlength{\tabcolsep}{4pt}",
+        r"\setlength{\tabcolsep}{3pt}",
+        r"\begin{adjustbox}{max width=\columnwidth}",
         r"\begin{tabular}{lrrrrr}",
         r"\toprule",
         r"Rater vs.\ reference & $\kappa_7$ & $\kappa_3$ & Acc$_3$ & Soft P & Soft R \\",
@@ -60,7 +61,7 @@ def main() -> None:
     lines += [
         r"\bottomrule",
         r"\end{tabular}",
-        "% DRAFT caption: rewrite in your own words",
+        r"\end{adjustbox}",
         r"\caption{Judge agreement with the adjudicated gold labels on the 150 validation responses.}",
         r"\label{tab:validation_gold}",
         r"\end{table}",
